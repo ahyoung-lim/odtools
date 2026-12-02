@@ -30,18 +30,49 @@
 # A GitHub token is read from the GITHUB_PAT environment variable.
 # PAHO-crawler-copy is a private repository, so get_paho() needs it.
 
+gh_auth <- function(token) {
+  if (nzchar(token)) httr::add_headers(Authorization = paste("Bearer", token)) else NULL
+}
+
 gh_get <- function(url, token) {
-  if (nzchar(token)) {
-    response <- httr::GET(url, httr::add_headers(Authorization = paste("Bearer", token)))
-  } else {
-    response <- httr::GET(url)
-  }
+  response <- httr::GET(url, gh_auth(token))
   httr::stop_for_status(response, task = paste("read", url))
   httr::content(response, as = "parsed")
 }
 
+# Files and sub-folders of one folder of a repository, on its default
+# branch. Uses the Git trees API: the contents API returns at most 1,000
+# entries per folder, and the crawler folders grow every day.
+# Each entry has `name`, `path`, `type` ("file" or "dir") and
+# `download_url` (a raw.githubusercontent.com address).
 gh_list_files <- function(repo, folder, token) {
-  gh_get(paste0("https://api.github.com/repos/", repo, "/contents/", folder), token)
+  branch <- gh_get(paste0("https://api.github.com/repos/", repo), token)$default_branch
+  tree <- gh_get(paste0("https://api.github.com/repos/", repo, "/git/trees/", branch), token)
+  for (part in strsplit(folder, "/", fixed = TRUE)[[1]]) {
+    entry <- Filter(function(x) x$path == part && x$type == "tree", tree$tree)
+    if (length(entry) != 1) stop("Folder not found: ", folder, " in ", repo)
+    tree <- gh_get(entry[[1]]$url, token)
+  }
+  if (isTRUE(tree$truncated)) stop("Folder listing truncated: ", folder, " in ", repo)
+
+  lapply(tree$tree, function(x) {
+    list(
+      name = x$path,
+      path = paste0(folder, "/", x$path),
+      type = if (x$type == "tree") "dir" else "file",
+      download_url = paste0(
+        "https://raw.githubusercontent.com/", repo, "/", branch, "/", folder, "/",
+        utils::URLencode(x$path)
+      )
+    )
+  })
+}
+
+# Download one file to `path`, with the token (needed for private repos).
+gh_fetch <- function(url, path, token) {
+  response <- httr::GET(url, gh_auth(token), httr::write_disk(path, overwrite = TRUE))
+  httr::stop_for_status(response, task = paste("download", url))
+  path
 }
 
 # Download time in a crawler file name as "YYYYMMDDHHMM" (time "0000" when the
@@ -74,10 +105,8 @@ pick_file <- function(files, date = NULL) {
   idx
 }
 
-gh_download <- function(file, fileext) {
-  temp_file <- tempfile(fileext = fileext)
-  utils::download.file(file$download_url, destfile = temp_file, mode = "wb", quiet = TRUE)
-  temp_file
+gh_download <- function(file, fileext, token = Sys.getenv("GITHUB_PAT")) {
+  gh_fetch(file$download_url, tempfile(fileext = fileext), token)
 }
 
 #' Download the WHO Global dengue dashboard file
@@ -100,7 +129,7 @@ get_who_global <- function(date = NULL, token = Sys.getenv("GITHUB_PAT")) {
 
   file <- xlsx_files[[pick_file(xlsx_files, date)]]
   path <- file.path(tempdir(), file$name)
-  utils::download.file(file$download_url, destfile = path, mode = "wb", quiet = TRUE)
+  gh_fetch(file$download_url, path, token)
   path
 }
 
@@ -136,7 +165,7 @@ get_paho <- function(date = NULL, dest_dir = NULL, token = Sys.getenv("GITHUB_PA
 
   vapply(csv_files, function(f) {
     path <- file.path(dest_dir, f$name)
-    utils::download.file(f$download_url, destfile = path, mode = "wb", quiet = TRUE)
+    gh_fetch(f$download_url, path, token)
     path
   }, character(1))
 }
@@ -172,7 +201,7 @@ get_searo_national <- function(date = NULL, before = NULL, token = Sys.getenv("G
 
   # Line chart
   line_file <- line_files[[pick_file(line_files, date)]]
-  national <- utils::read.csv(gh_download(line_file, ".csv")) %>%
+  national <- utils::read.csv(gh_download(line_file, ".csv", token)) %>%
     dplyr::transmute(
       adm_0_name = toupper(.data$Country),
       adm_1_name = NA,
@@ -197,7 +226,7 @@ get_searo_national <- function(date = NULL, before = NULL, token = Sys.getenv("G
 
   # Bar chart
   bar_file <- bar_files[[pick_file(bar_files, date)]]
-  bar_total <- utils::read.csv(gh_download(bar_file, ".csv"))
+  bar_total <- utils::read.csv(gh_download(bar_file, ".csv", token))
   bar_total$Value <- as.numeric(gsub(",", "", bar_total$Value))
 
   bar_total <- bar_total %>%
@@ -254,7 +283,7 @@ get_searo_subnational <- function(token = Sys.getenv("GITHUB_PAT")) {
 
   subnational <- data.frame()
   for (file in csv_files) {
-    x <- utils::read.csv(gh_download(file, ".csv")) %>%
+    x <- utils::read.csv(gh_download(file, ".csv", token)) %>%
       dplyr::mutate(source_file = sub("\\?.*$", "", basename(file$download_url)))
     subnational <- rbind(subnational, x)
   }

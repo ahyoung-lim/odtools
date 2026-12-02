@@ -1,0 +1,24 @@
+Package: odtools
+Title: Shared Helper Functions for OpenDengue Projects
+Version: 0.0.0.9000
+Authors@R: 
+    person("Ahyoung", "Lim", , "72844788+ahyoung-lim@users.noreply.github.com",
+           role = c("aut", "cre", "cph"))
+Description: Helper functions shared across OpenDengue projects: country
+    codes, WHO and OpenDengue region classification, epidemiological week
+    calendars, and download of the latest WHO dengue crawler outputs.
+License: MIT + file LICENSE
+Encoding: UTF-8
+Roxygen: list(markdown = TRUE)
+RoxygenNote: 7.3.1
+Imports: 
+    countrycode,
+    data.table,
+    dplyr,
+    EpiWeek,
+    httr,
+    lubridate,
+    rlang,
+    stringi,
+    tibble,
+    tidyr

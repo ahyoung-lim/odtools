@@ -88,16 +88,20 @@ gh_download <- function(file, fileext) {
 #' @param date `NULL` (default) for the most recent file, or a date
 #'   ("YYYY-MM-DD") to use the newest file downloaded on or before it.
 #' @param token GitHub token. Default: the `GITHUB_PAT` environment variable.
-#' @return Path to the downloaded .xlsx file in a temporary folder. Read it
-#'   with `readxl::read_excel()`.
+#' @return Path to the downloaded .xlsx file in a temporary folder. The file
+#'   keeps its name in the crawler repository (for example
+#'   dengue-global-data-2026-10-16.xlsx), so `basename()` of the path gives
+#'   the source file name. Read it with `readxl::read_excel()`.
 #' @export
 get_who_global <- function(date = NULL, token = Sys.getenv("GITHUB_PAT")) {
   repo <- "DengueGlobalObservatory/WHOGlobal-crawler"
   files <- gh_list_files(repo, "Downloads", token)
   xlsx_files <- Filter(function(x) grepl("\\.xlsx$", x$name), files)
 
-  idx <- pick_file(xlsx_files, date)
-  gh_download(xlsx_files[[idx]], ".xlsx")
+  file <- xlsx_files[[pick_file(xlsx_files, date)]]
+  path <- file.path(tempdir(), file$name)
+  utils::download.file(file$download_url, destfile = path, mode = "wb", quiet = TRUE)
+  path
 }
 
 #' Download PAHO weekly dengue data for an OpenDengue release

@@ -13,8 +13,10 @@ get_who_global(date = NULL, token = Sys.getenv("GITHUB_PAT"))
 \item{token}{GitHub token. Default: the \code{GITHUB_PAT} environment variable.}
 }
 \value{
-Path to the downloaded .xlsx file in a temporary folder. Read it
-with \code{readxl::read_excel()}.
+Path to the downloaded .xlsx file in a temporary folder. The file
+keeps its name in the crawler repository (for example
+dengue-global-data-2026-10-16.xlsx), so \code{basename()} of the path gives
+the source file name. Read it with \code{readxl::read_excel()}.
 }
 \description{
 Downloads the .xlsx file saved by the DengueGlobalObservatory

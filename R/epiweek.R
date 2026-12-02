@@ -70,25 +70,24 @@ build_epiweek_lookup <- function(start_year, end_year) {
 #' @examples
 #' weekly_calendar(2020, 2021)
 weekly_calendar <- function(start_year, end_year) {
-  epiweek_table <- build_epiweek_lookup(start_year, end_year)
+  # All Sundays from late December before start_year to early January after
+  # end_year; keep those whose epi-year is in range. Dates are built with
+  # base Date arithmetic only: EpiWeek::epiweekToDate() works in date-times
+  # and fails for some years in some time zones (for example 1940 in
+  # Europe/London, which had daylight saving time all year).
+  first_day <- as.Date(paste0(start_year - 1, "-12-25"))
+  first_sunday <- first_day + (7 - as.integer(format(first_day, "%w"))) %% 7
+  sundays <- seq(first_sunday, as.Date(paste0(end_year + 1, "-01-07")), by = 7)
+  sundays <- sundays[lubridate::epiyear(sundays) >= start_year &
+    lubridate::epiyear(sundays) <= end_year]
 
-  rows <- lapply(start_year:end_year, function(y) {
-    n_weeks <- epiweek_table$epiweeks[epiweek_table$Year == y]
-    dates <- seq(
-      EpiWeek::epiweekToDate(y, 1)$d0,
-      EpiWeek::epiweekToDate(y, n_weeks)$d0,
-      by = "7 days"
-    )
-    tibble::tibble(
-      calendar_start_date = as.Date(dates),
-      calendar_end_date = as.Date(dates) + 6,
-      Year = y,
-      month = lubridate::month(as.Date(dates)),
-      week = seq_along(dates)
-    )
-  })
-
-  dplyr::bind_rows(rows) %>%
+  tibble::tibble(
+    calendar_start_date = sundays,
+    calendar_end_date = sundays + 6,
+    Year = as.integer(lubridate::epiyear(sundays)),
+    month = lubridate::month(sundays),
+    week = as.integer(lubridate::epiweek(sundays))
+  ) %>%
     dplyr::mutate(time_seq = dplyr::row_number())
 }
 

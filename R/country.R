@@ -3,6 +3,8 @@
 # Replaces the copies of f_ISO_code.R and f_OD_region.R (fn_OD_region.R) in
 # OpenDengue_audit/scripts, OD_projection/OD_death_data/deaths_scripts and
 # OD_gap_filling_public/functions.
+# region_class() from those files is add_who_regions() here, named to match
+# add_od_regions().
 # WHO regions follow WHO membership: Mayotte and Reunion are part of France
 # and are therefore in EURO. The gap_filling copy had them in AFRO.
 # In the OpenDengue (OD) regions they are in Sub-Saharan Africa, by location.
@@ -46,8 +48,8 @@ ISO_code <- function(data) {
 #' @return `data` with an added `region` column.
 #' @export
 #' @examples
-#' region_class(data.frame(adm_0_name = c("BRAZIL", "REUNION")))
-region_class <- function(data, upper = TRUE) {
+#' add_who_regions(data.frame(adm_0_name = c("BRAZIL", "REUNION")))
+add_who_regions <- function(data, upper = TRUE) {
   who_regions <- list(
     PAHO = c(
       "Anguilla", "Antigua and Barbuda", "Argentina", "Aruba", "Bahamas",

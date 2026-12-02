@@ -8,6 +8,8 @@
 #   - fn_make_week_complete.R (build_epiweek_lookup, generate_weekly_calendar,
 #     make_week_complete_clean, make_month_complete_clean)
 #     in OD_gap_filling_public/functions
+# make_month_complete_clean() from the last file is make_month_complete()
+# here, named to match make_week_complete().
 # The old versions needed global variables (start_year, end_year, max_year)
 # to exist before they were sourced. These versions take everything as
 # arguments. Week counts, calendar dates, week numbers and filled values were
@@ -154,7 +156,7 @@ make_week_complete <- function(data, keep_vars = FALSE) {
 #' @return A data.table with a running month number `time_seq` over all
 #'   months in the result.
 #' @export
-make_month_complete_clean <- function(data, keep_vars = FALSE) {
+make_month_complete <- function(data, keep_vars = FALSE) {
   data$calendar_start_date <- as.Date(data$calendar_start_date)
 
   year_range <- unique(data$Year)
